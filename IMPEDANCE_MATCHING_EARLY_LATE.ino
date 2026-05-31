@@ -3,7 +3,7 @@
 #include <math.h>
 
 // =====================================================
-// Controle Automático - Early-Late c/ Votação de Confiança
+// Controle Automático - Early-Late c/ Votação de Confiança e Mediana
 // ESP32 + AD8302 + ADS1115 + Varicap
 // =====================================================
 
@@ -78,25 +78,37 @@ const int SERIAL_DELAY_MS = 150;
 
 // =====================================================
 float readADSVoltage(uint8_t channel) {
-  float soma = 0.0f;
-  float min_val = 10000.0f;
-  float max_val = -10000.0f;
-  
+  // Leitura por mediana:
+  // realiza N_SAMPLES leituras, ordena os valores e retorna a mediana.
+  // Para N_SAMPLES par, a mediana e a media dos dois valores centrais.
+  // Essa estrategia reduz a influencia de leituras espurias sem depender
+  // da hipotese de que apenas o maior e o menor valor sejam os outliers.
+  float amostras[N_SAMPLES];
+
   for (int i = 0; i < N_SAMPLES; i++) {
     int16_t adc = ads.readADC_SingleEnded(channel);
-    float val = ads.computeVolts(adc);
-    
-    soma += val;
-    
-    if (val < min_val) min_val = val;
-    if (val > max_val) max_val = val;
+    amostras[i] = ads.computeVolts(adc);
   }
-  
-  if (N_SAMPLES > 2) {
-    soma = soma - min_val - max_val;
-    return soma / (float)(N_SAMPLES - 2);
+
+  // Ordenacao por insercao. Para 20 amostras, e simples e suficiente.
+  for (int i = 1; i < N_SAMPLES; i++) {
+    float chave = amostras[i];
+    int j = i - 1;
+
+    while (j >= 0 && amostras[j] > chave) {
+      amostras[j + 1] = amostras[j];
+      j--;
+    }
+
+    amostras[j + 1] = chave;
   }
-  return soma / (float)N_SAMPLES;
+
+  if (N_SAMPLES % 2 == 0) {
+    int meio = N_SAMPLES / 2;
+    return (amostras[meio - 1] + amostras[meio]) / 2.0f;
+  }
+
+  return amostras[N_SAMPLES / 2];
 }
 
 float converterParaGamma(float vVMAG) {
