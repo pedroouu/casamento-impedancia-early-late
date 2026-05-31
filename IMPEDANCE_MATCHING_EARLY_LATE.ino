@@ -3,7 +3,7 @@
 #include <math.h>
 
 // =====================================================
-// Controle Automático - Early-Late c/ Votação de Confiança e Mediana
+// Controle Automático - Early-Late 
 // ESP32 + AD8302 + ADS1115 + Varicap
 // =====================================================
 
